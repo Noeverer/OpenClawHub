@@ -1,0 +1,125 @@
+# Docker Compose configuration for internal network deployment
+# This configuration isolates all services from external network access
+
+version: '3.8'
+
+services:
+  # Nextcloud Database
+  nextcloud-db:
+    image: mariadb:latest
+    container_name: nextcloud-db-internal
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nextcloud}
+      MYSQL_USER: ${MYSQL_USER:-nextcloud}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nextcloudpass}
+    volumes:
+      - nextcloud-db-internal:/var/lib/mysql
+    networks:
+      openclaw-internal:
+        ipv4_address: 172.29.0.2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  # Nextcloud Application
+  nextcloud:
+    image: nextcloud:latest
+    container_name: nextcloud-internal
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nextcloud}
+      MYSQL_USER: ${MYSQL_USER:-nextcloud}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nextcloudpass}
+      MYSQL_HOST: nextcloud-db
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:-adminpass123}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud internal.company.local
+      OVERWRITEPROTOCOL: http
+      OVERWRITEHOST: localhost:8080
+    volumes:
+      - nextcloud-data-internal:/var/www/html
+    ports:
+      - "8080:80"
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+    networks:
+      openclaw-internal:
+        ipv4_address: 172.29.0.3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  # OpenClaw Gateway
+  openclaw-gateway:
+    image: openclaw:local
+    container_name: openclaw-gateway-internal
+    environment:
+      HOME: /home/openclaw
+      NODE_ENV: production
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NEXTCLOUD_TALK_BOT_SECRET: ${NEXTCLOUD_TALK_BOT_SECRET:-}
+      # Proxy configuration (if needed for AI API access)
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: localhost,127.0.0.1,nextcloud,nextcloud-db,172.29.0.0/16
+    volumes:
+      - openclaw-config-internal:/home/openclaw/.openclaw
+      - openclaw-workspace-internal:/home/openclaw/.openclaw/workspace
+    ports:
+      - "18789:18789"
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    networks:
+      openclaw-internal:
+        ipv4_address: 172.29.0.4
+    restart: unless-stopped
+    command: ["node", "dist/cli.js", "gateway", "--bind", "0.0.0.0:18789"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18789/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+volumes:
+  nextcloud-db-internal:
+    driver: local
+  nextcloud-data-internal:
+    driver: local
+  openclaw-config-internal:
+    driver: local
+  openclaw-workspace-internal:
+    driver: local
+
+networks:
+  openclaw-internal:
+    driver: bridge
+    internal: true  # No external network access
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.29.0.0/16
+          gateway: 172.29.0.1

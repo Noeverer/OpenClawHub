@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  # Nextcloud Database
+  nextcloud-db:
+    image: mariadb:latest
+    container_name: nextcloud-db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: nextcloudpass
+    volumes:
+      - nextcloud-db:/var/lib/mysql
+    networks:
+      - openclaw-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Nextcloud Application
+  nextcloud:
+    image: nextcloud:latest
+    container_name: nextcloud
+    environment:
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: nextcloudpass
+      MYSQL_HOST: nextcloud-db
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: adminpass123
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud
+    volumes:
+      - nextcloud-data:/var/www/html
+    ports:
+      - "8080:80"
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+    networks:
+      - openclaw-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # OpenClaw Gateway
+  openclaw-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: openclaw:local
+    container_name: openclaw-gateway
+    environment:
+      HOME: /home/openclaw
+      NODE_ENV: production
+      # Add your API keys here or use .env file
+      # OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    volumes:
+      - openclaw-config:/home/openclaw/.openclaw
+      - openclaw-workspace:/home/openclaw/.openclaw/workspace
+    ports:
+      - "18789:18789"
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    networks:
+      - openclaw-net
+    restart: unless-stopped
+    command: ["node", "dist/cli.js", "gateway", "--bind", "0.0.0.0:18789"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18789/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # OpenClaw CLI (for interactive use)
+  openclaw-cli:
+    image: openclaw:local
+    container_name: openclaw-cli
+    environment:
+      HOME: /home/openclaw
+      NODE_ENV: production
+    volumes:
+      - openclaw-config:/home/openclaw/.openclaw
+      - openclaw-workspace:/home/openclaw/.openclaw/workspace
+    stdin_open: true
+    tty: true
+    networks:
+      - openclaw-net
+    profiles:
+      - cli
+    entrypoint: ["node", "dist/cli.js"]
+
+volumes:
+  nextcloud-db:
+    driver: local
+  nextcloud-data:
+    driver: local
+  openclaw-config:
+    driver: local
+  openclaw-workspace:
+    driver: local
+
+networks:
+  openclaw-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
