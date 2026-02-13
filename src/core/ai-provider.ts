@@ -16,7 +16,7 @@ export class OpenAIProvider implements AIProvider {
     this.model = model;
   }
 
-  async processMessage(message: Message, context?: any): Promise<AIResponse> {
+  async processMessage(message: Message, _context?: any): Promise<AIResponse> {
     try {
       this.logger.debug('Processing message with OpenAI', {
         messageId: message.id,
@@ -73,7 +73,7 @@ export class AnthropicProvider implements AIProvider {
     this.model = model;
   }
 
-  async processMessage(message: Message, context?: any): Promise<AIResponse> {
+  async processMessage(message: Message, _context?: any): Promise<AIResponse> {
     try {
       this.logger.debug('Processing message with Anthropic', {
         messageId: message.id,

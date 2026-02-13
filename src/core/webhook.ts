@@ -24,7 +24,7 @@ export class WebhookServer {
     this.app.use(express.urlencoded({ extended: true }));
 
     // Request logging
-    this.app.use((req: Request, res: Response, next: NextFunction) => {
+    this.app.use((req: Request, _res: Response, next: NextFunction) => {
       this.logger.debug(`${req.method} ${req.path}`, {
         headers: req.headers,
         query: req.query,
@@ -33,12 +33,12 @@ export class WebhookServer {
     });
 
     // Health check endpoint
-    this.app.get('/health', (req: Request, res: Response) => {
+    this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok', timestamp: new Date().toISOString() });
     });
 
     // Root endpoint
-    this.app.get('/', (req: Request, res: Response) => {
+    this.app.get('/', (_req: Request, res: Response) => {
       res.json({
         service: 'OpenClaw Webhook Server',
         version: '1.0.0',

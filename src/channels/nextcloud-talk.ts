@@ -175,7 +175,7 @@ export class NextcloudTalkChannel implements Channel {
     }
   }
 
-  private async isDirectMessage(roomToken: string): boolean {
+  private async isDirectMessage(roomToken: string): Promise<boolean> {
     try {
       const response = await this.apiClient.get(
         `/ocs/v2.php/apps/spreed/api/v4/room/${roomToken}`

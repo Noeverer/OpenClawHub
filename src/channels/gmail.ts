@@ -40,7 +40,7 @@ export class GmailChannel implements Channel {
     });
   }
 
-  private async handlePubSubPush(data: any, req: any, res: any): Promise<void> {
+  private async handlePubSubPush(data: any, _req: any, res: any): Promise<void> {
     try {
       // Pub/Sub sends data in base64 encoded format
       const message = data.message;
@@ -94,7 +94,7 @@ export class GmailChannel implements Channel {
     }
   }
 
-  private async fetchEmail(emailAddress: string, historyId: string): Promise<any> {
+  private async fetchEmail(_emailAddress: string, _historyId: string): Promise<any> {
     // Placeholder for actual email fetching using gogcli or Gmail API
     // In production, this would:
     // 1. Use gogcli to fetch the email details
@@ -136,7 +136,7 @@ export class GmailChannel implements Channel {
     return true;
   }
 
-  private async forwardToChannels(message: Message, response: AIResponse): Promise<void> {
+  private async forwardToChannels(message: Message, _response: AIResponse): Promise<void> {
     if (!this.config.forwardTo) {
       return;
     }
@@ -160,7 +160,7 @@ export class GmailChannel implements Channel {
     }
   }
 
-  async sendMessage(message: Message, response: AIResponse): Promise<void> {
+  async sendMessage(message: Message, _response: AIResponse): Promise<void> {
     // For Gmail, we would send a reply email
     // This requires Gmail API send capabilities
     this.logger.info('Sending email reply', {
